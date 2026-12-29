@@ -1,0 +1,52 @@
+name: Build libaria2 for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - Dockerfile.libaria2
+      - .dockerignore
+      - CMakeLists.txt
+      - src/**
+      - .github/workflows/build-libaria2.yml
+  pull_request:
+    paths:
+      - Dockerfile.libaria2
+      - .dockerignore
+      - CMakeLists.txt
+      - src/**
+      - .github/workflows/build-libaria2.yml
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Windows cross-compilation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++-mingw-w64
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.libaria2
+          platforms: linux/amd64
+          build-args: HOST=x86_64-w64-mingw32
+          outputs: type=local,dest=dist/libaria2
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_SYSTEM_NAME=Windows \
+            -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+            -DARIA2_ROOT="$PWD/dist/libaria2"
+      - name: Build repository C++ targets
+        run: cmake --build build --config Release --parallel 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winget-deployer-windows-x64
+          path: |
+            build/winget-aria2-helper.exe
+            build/winget-deployer.exe
+            build/*.dll
+          if-no-files-found: error

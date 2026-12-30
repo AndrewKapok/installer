@@ -21,14 +21,20 @@ up to the Desktop before removal.
 The upstream aria2 repository provides a
 [MinGW cross-compilation Dockerfile](https://github.com/aria2/aria2/blob/master/Dockerfile.mingw)
 for Windows, and documents the [libaria2 C++ API](https://aria2.github.io/manual/en/html/libaria2.html).
-This project adapts that approach to build a shared x64 `libaria2` instead of
-the upstream Dockerfile's `aria2c.exe`. The image exports this install layout:
+This project adapts that approach to build a static x64 `libaria2` with LTO
+instead of the upstream Dockerfile's `aria2c.exe`. The image exports this
+install layout:
 
 ```text
-bin\libaria2-0.dll
 include\aria2\aria2.h
-lib\libaria2.dll.a
+lib\libaria2.a
+lib\libwslay.a
+lib\<dependency archives>
+lib\pkgconfig\libaria2.pc
 ```
+
+Both programs are built with LTO and statically link their MinGW runtime. The
+helper also statically links libaria2 and its dependencies.
 
 The source revision and dependency versions are pinned in
 [`Dockerfile.libaria2`](./Dockerfile.libaria2). Build and export the artifacts
@@ -47,15 +53,18 @@ libaria2, configures CMake with MinGW, compiles both programs from this
 repository's `src` directory, and uploads the Windows x64 binaries. It runs on
 pushes and pull requests that touch the build inputs, or by manual dispatch.
 
-The Docker image uses MinGW-w64 and exports a MinGW import library. Build the
-downloader helper with a compatible x64 MinGW-w64 C++ compiler, not MSVC.
+The Docker image uses MinGW-w64 and exports static libraries built with LTO.
+Build the downloader helper with a compatible x64 MinGW-w64 C++ compiler, not
+MSVC.
 
 ## Build the Windows programs
 
-Install CMake and x64 MinGW-w64, then configure from PowerShell:
+Install CMake, x64 MinGW-w64, and pkg-config, then configure from PowerShell:
 
 ```powershell
 cmake -S . -B build -G "MinGW Makefiles" `
+  -DCMAKE_AR="$((Get-Command x86_64-w64-mingw32-gcc-ar).Source)" `
+  -DCMAKE_RANLIB="$((Get-Command x86_64-w64-mingw32-gcc-ranlib).Source)" `
   -DARIA2_ROOT="$PWD\dist\libaria2"
 cmake --build build --config Release
 ```

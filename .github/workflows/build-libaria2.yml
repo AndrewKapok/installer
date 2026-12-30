@@ -25,7 +25,7 @@ jobs:
       - name: Install Windows cross-compilation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++-mingw-w64
+          sudo apt-get install -y cmake ninja-build g++-mingw-w64 pkg-config
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
@@ -39,6 +39,8 @@ jobs:
           cmake -S . -B build -G Ninja \
             -DCMAKE_SYSTEM_NAME=Windows \
             -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+            -DCMAKE_AR="$(command -v x86_64-w64-mingw32-gcc-ar)" \
+            -DCMAKE_RANLIB="$(command -v x86_64-w64-mingw32-gcc-ranlib)" \
             -DARIA2_ROOT="$PWD/dist/libaria2"
       - name: Build repository C++ targets
         run: cmake --build build --config Release --parallel 2
@@ -48,5 +50,4 @@ jobs:
           path: |
             build/winget-aria2-helper.exe
             build/winget-deployer.exe
-            build/*.dll
           if-no-files-found: error

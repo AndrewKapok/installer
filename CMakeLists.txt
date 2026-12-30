@@ -18,7 +18,8 @@ target_compile_features(winget-deployer PRIVATE cxx_std_17)
 target_compile_definitions(winget-deployer PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(winget-deployer PRIVATE advapi32 mpr ole32 shell32 user32 uuid)
 if(MINGW)
-    target_link_options(winget-deployer PRIVATE -municode)
+    target_compile_options(winget-deployer PRIVATE -flto)
+    target_link_options(winget-deployer PRIVATE -municode -static -flto)
 endif()
 
 if(BUILD_ARIA2_HELPER)
@@ -32,18 +33,30 @@ if(BUILD_ARIA2_HELPER)
         HINTS "${ARIA2_ROOT}"
         PATH_SUFFIXES lib lib64
     )
-    find_file(ARIA2_RUNTIME_DLL
-        NAMES aria2.dll libaria2.dll libaria2-0.dll
-        HINTS "${ARIA2_ROOT}"
-        PATH_SUFFIXES bin
-    )
 
-    if(NOT ARIA2_INCLUDE_DIR OR NOT ARIA2_LIBRARY OR NOT ARIA2_RUNTIME_DLL)
+    if(NOT ARIA2_INCLUDE_DIR OR NOT ARIA2_LIBRARY)
         message(FATAL_ERROR
-            "A shared libaria2 installation is required. Set ARIA2_ROOT to a prefix "
-            "containing include/aria2/aria2.h, a libaria2 import library in lib/, "
-            "and the matching runtime DLL in bin/.")
+            "A static libaria2 installation is required. Set ARIA2_ROOT to a prefix "
+            "containing include/aria2/aria2.h and lib/libaria2.a.")
     endif()
+
+    set(ENV{PKG_CONFIG_PATH} "${ARIA2_ROOT}/lib/pkgconfig")
+    find_package(PkgConfig REQUIRED)
+    execute_process(
+        COMMAND "${PKG_CONFIG_EXECUTABLE}" --static --libs libaria2
+        RESULT_VARIABLE ARIA2_PKG_CONFIG_RESULT
+        OUTPUT_VARIABLE ARIA2_STATIC_LINK_FLAGS
+        ERROR_VARIABLE ARIA2_PKG_CONFIG_ERROR
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    if(NOT ARIA2_PKG_CONFIG_RESULT EQUAL 0)
+        message(FATAL_ERROR
+            "Could not resolve static libaria2 dependencies with pkg-config: "
+            "${ARIA2_PKG_CONFIG_ERROR}")
+    endif()
+    separate_arguments(ARIA2_STATIC_LINK_ITEMS NATIVE_COMMAND
+        "${ARIA2_STATIC_LINK_FLAGS}")
+    list(REMOVE_ITEM ARIA2_STATIC_LINK_ITEMS "-laria2")
 
     add_executable(winget-aria2-helper
         src/main.cpp
@@ -51,15 +64,11 @@ if(BUILD_ARIA2_HELPER)
     )
     target_compile_features(winget-aria2-helper PRIVATE cxx_std_17)
     target_include_directories(winget-aria2-helper PRIVATE "${ARIA2_INCLUDE_DIR}")
-    target_link_libraries(winget-aria2-helper PRIVATE "${ARIA2_LIBRARY}")
+    target_link_libraries(winget-aria2-helper PRIVATE
+        "${ARIA2_LIBRARY}" ${ARIA2_STATIC_LINK_ITEMS})
     if(MINGW)
-        target_link_options(winget-aria2-helper PRIVATE -municode)
+        target_compile_options(winget-aria2-helper PRIVATE -flto)
+        target_link_options(winget-aria2-helper PRIVATE -municode -static -flto)
     endif()
-
-    add_custom_command(TARGET winget-aria2-helper POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-            "${ARIA2_RUNTIME_DLL}" "$<TARGET_FILE_DIR:winget-aria2-helper>"
-        VERBATIM
-    )
 endif()
 

@@ -15,7 +15,12 @@ add_executable(winget-deployer
     src/DeploymentManager.cpp
 )
 target_compile_features(winget-deployer PRIVATE cxx_std_17)
-target_compile_definitions(winget-deployer PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_definitions(winget-deployer PRIVATE
+    WIN32_LEAN_AND_MEAN
+    NOMINMAX
+    WINVER=0x0600
+    _WIN32_WINNT=0x0600
+)
 target_link_libraries(winget-deployer PRIVATE advapi32 mpr ole32 shell32 user32 uuid)
 if(MINGW)
     target_compile_options(winget-deployer PRIVATE -flto)
@@ -63,6 +68,12 @@ if(BUILD_ARIA2_HELPER)
         src/PackageDownloader.cpp
     )
     target_compile_features(winget-aria2-helper PRIVATE cxx_std_17)
+    target_compile_definitions(winget-aria2-helper PRIVATE
+        WIN32_LEAN_AND_MEAN
+        NOMINMAX
+        WINVER=0x0600
+        _WIN32_WINNT=0x0600
+    )
     target_include_directories(winget-aria2-helper PRIVATE "${ARIA2_INCLUDE_DIR}")
     target_link_libraries(winget-aria2-helper PRIVATE
         "${ARIA2_LIBRARY}" ${ARIA2_STATIC_LINK_ITEMS})
